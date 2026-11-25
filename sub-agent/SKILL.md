@@ -39,7 +39,7 @@ Cost & keys: subscriptions and hard-capped credits only (never card-billed APIs 
 - **No delegation tool available:** do it yourself; never fail.
 
 ## 3. Parallel & safety rules
-- **Concurrency caps:** read-only explore **5** · file edits **3** · Codex **2** · Antigravity **2** · `ai_call.py` batch **3** · **all providers combined ≤ 6**.
+- **Concurrency caps:** read-only explore **5** · file edits **3** · Codex **2** · Antigravity **2** (`deep-research` fact extraction: **3**) · `ai_call.py` batch **3** · **all providers combined ≤ 6**.
 - **File ownership:** commit before parallel edits (`worktree` drops uncommitted changes). One owner per file; shared files (`package.json`, configs, lockfiles) are conductor-only.
 - **No nesting:** subagents/children never spawn further agents (depth = 1).
 - **Self-contained brief:** children have zero thread history—never say "see above." Include: goal, input paths, allowed/forbidden files, output path & format, done criterion, report limit (≤15 lines).
