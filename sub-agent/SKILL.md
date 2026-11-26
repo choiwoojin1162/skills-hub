@@ -1,6 +1,6 @@
 ---
 name: sub-agent
-description: Multi-agent orchestration guide across Claude, Codex (GPT), and Antigravity (Gemini): when to delegate, model/tier roster, how to call (native subagent, T3 delegate_task, ai_call.py), and parallel safety caps. Use when asked "sub-agent", "서브에이전트", "병렬로 해줘", "나눠서 해줘", "누구한테 맡겨", "모델 골라 줘", or when spawning subagents, cross-vendor reviews, or AI batches. Not for solo tasks or general Q&A.
+description: Multi-agent orchestration guide across Claude, Codex (GPT), and Antigravity (Gemini) — when to delegate, model/tier roster, how to call (native subagent, T3 delegate_task, ai_call.py), and parallel safety caps. Use when asked "sub-agent", "서브에이전트", "병렬로 해줘", "나눠서 해줘", "누구한테 맡겨", "모델 골라 줘", or when spawning subagents, cross-vendor reviews, or AI batches. Not for solo tasks or general Q&A.
 ---
 
 # sub-agent
@@ -33,7 +33,7 @@ Cost & keys: subscriptions and hard-capped credits only (never card-billed APIs 
 - **Rules:** escalate stepwise (`sonnet`→`opus`→`fable`, never open with `fable`/Astra); reviewer ≠ author's vendor; compress GPT input ≤30K; route >100K to Gemini.
 
 ## 2. How to call
-- **Same harness:** native subagent tool with explicit model (`haiku` | `sonnet` | `opus`).
+- **Same harness:** native subagent tool — Claude `Agent` (`haiku` | `sonnet` | `opus`), Antigravity `invoke_subagent` (`inherit` | `flash_lite` | `flash` | `pro`), Codex `spawn_agent`.
 - **Other provider / worktree:** T3 `delegate_task` (`orchestrator_capabilities` once per thread first).
 - **Batch:** `python %USERPROFILE%\skills-hub\agent-flow\templates\ai_call.py batch --tier low ...` (`--dry-run` first for large runs).
 - **No delegation tool available:** do it yourself; never fail.
