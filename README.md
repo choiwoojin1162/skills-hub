@@ -8,8 +8,9 @@ Claude Code, Codex, Antigravity가 함께 쓰는 개인 스킬 원본. 여기서
 | `agent-flow` | 워크플로 설계: 단계, 실행 주체, Python 위치, 연결, 검증 | `docs/flow.md` |
 | `sub-agent` | 다중·서브에이전트·타사 위임·배치 모델 선택 및 병렬 안전 규칙 | — |
 | `deep-research` | NotebookLM 딥리서치를 파트별(최대 5) 병렬 실행 → Gemini가 사실만 추출 → 원문 대조 검사 → 한 파일로 정리 | `~/research-db/<project>/facts.md` |
+| `show-me` | 내 시스템 구조·변경 브리프·선택지·외부 자료를 일관된 포맷과 인터랙티브 HTML로 정리·시각화 | 대화 / 인라인 HTML (`docs/views/*.html`) |
 
-- 흐름: `deep-grill` → `agent-flow` → 실행(`sub-agent`로 분업·병렬) → `docs/state.md` 갱신
+- 흐름: `deep-grill` → `agent-flow` → 실행(`sub-agent`로 분업·병렬) → `docs/state.md` 갱신 ↔ `show-me`(구조·변경 이해 및 시각화)
 - 자료 조사: `deep-research`로 NotebookLM 딥리서치 결과를 `facts.md` 한 파일로 받아 다음 작업의 입력으로 쓴다.
 - 평소 단독 작업은 전역 규칙 없이 직접 처리한다.
 

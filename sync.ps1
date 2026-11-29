@@ -5,7 +5,7 @@
 
 $ErrorActionPreference = 'Stop'
 $hub = Split-Path -Parent $MyInvocation.MyCommand.Path
-$skills = @('deep-grill', 'agent-flow', 'sub-agent', 'deep-research')
+$skills = @('deep-grill', 'agent-flow', 'sub-agent', 'deep-research', 'show-me')
 $targets = @(
     (Join-Path $HOME '.claude\skills'),
     (Join-Path $HOME '.codex\skills'),
