@@ -64,9 +64,10 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
 - `dr status <p>` · `dr list`
 - `dr facts <p> [--part X] [--redo] [--models gemini-4-hydrogen-medium]`: re-extract facts only, without spending NotebookLM quota
 - `dr bundle <p> --only academic` · `dr parse <report.md>`
-- `dr run ... --import cited`: also add the cited sources to each part's notebook
+- `dr run ... --import cited`: also add the cited sources to each part's notebook (the notebook is then kept)
 
 ## Notes
 - Deep research is web only (no Drive). One deep run uses about 1–2% of NotebookLM's rolling usage window: check with `nlm usage`.
 - Source types come from domain rules, so expect some misclassification. Check the excluded sections before trusting the filter.
-- Each part creates one notebook in the user's NotebookLM account (`<project> · <part>`). Don't delete them unless asked.
+- Each part uses a temporary NotebookLM notebook (`<project> · <part>`). It is **deleted automatically** once the report is saved locally, so nothing piles up in the user's NotebookLM. Failed parts' empty notebooks are deleted at the end too. To keep them, add `--keep-notebooks` (`--import` also keeps them, since the imported sources live there).
+- Leftovers from interrupted runs: `dr cleanup <project>` or `dr cleanup --all` (add `--dry-run` first). Only notebooks of finished parts are touched; running ones are skipped.

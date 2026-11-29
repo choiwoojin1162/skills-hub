@@ -26,6 +26,7 @@ Usage:
   dr run P --plan plan.json     # research -> extract -> facts.md (long-running; re-run resumes)
   dr run P                      # resume
   dr facts P [--part X] [--redo] [--models m1 m2]   # (re)extract facts only
+  dr cleanup P | --all [--dry-run]   # delete leftover NotebookLM notebooks
   dr status P | dr list | dr bundle P [--only academic] | dr parse report.md
 """
 from __future__ import annotations
@@ -584,6 +585,22 @@ def write_facts(project: str, plan: dict, state: dict) -> str | None:
     return str(pd / "facts.md")
 
 
+def drop_notebook(c, st: dict) -> bool:
+    """Delete a part's NotebookLM notebook once its output is saved locally."""
+    nb = st.get("notebook_id")
+    if not nb:
+        return False
+    try:
+        ok = c.delete_notebook(nb)
+    except Exception as e:
+        st["notebook_delete_error"] = str(e)[:200]
+        return False
+    if ok:
+        st.update(notebook_id=None, deleted_notebook_id=nb, notebook_deleted_at=now())
+        st.pop("notebook_delete_error", None)
+    return ok
+
+
 # ------------------------------------------------------------------- commands
 def load_plan(project: str, plan_path: str | None) -> dict:
     pd = pdir(project)
@@ -692,6 +709,8 @@ def cmd_run(a):
                     st.pop("_project", None)
                     log(f"{st['name']}: completed — report {st['report_chars']} chars, "
                         f"{st['sources']} sources ({st['cited']} cited)")
+                    if a.import_sources == "none" and not a.keep_notebooks and drop_notebook(c, st):
+                        log(f"{st['name']}: notebook deleted (report saved locally)")
                     write_json(pd / "state.json", state)
                     submit(st)
                 elif status == "no_research":
@@ -714,6 +733,11 @@ def cmd_run(a):
             break
         if any(s["status"] in ("running", "pending") for s in state.values()):
             time.sleep(a.interval)
+    if not a.keep_notebooks:
+        for st in state.values():
+            if st["status"] == "failed" and drop_notebook(c, st):
+                log(f"{st['name']}: failed part's notebook deleted")
+        write_json(pd / "state.json", state)
     out = write_bundle(a.project, plan, state, a.only)
     facts_out = None
     if pool:
@@ -800,7 +824,8 @@ def write_bundle(project: str, plan: dict, state: dict, only_override=None) -> s
     L += ["", "## 파트", "", "| 파트 | 상태 | 소스 | 인용 | 노트북 | 쿼리 |", "|---|---|---|---|---|---|"]
     for name in order:
         st = state[name]
-        nb = f"[열기]({NB_URL.format(st['notebook_id'])})" if st.get("notebook_id") else ""
+        nb = (f"[열기]({NB_URL.format(st['notebook_id'])})" if st.get("notebook_id")
+              else "삭제됨" if st.get("deleted_notebook_id") else "")
         status = st["status"] + (f" ({_esc(st.get('error'))[:80]})" if st.get("error") else "")
         L.append(f"| {_esc(name)} | {status} | {st.get('sources', '')} | {st.get('cited', '')} | {nb} | "
                  f"{_esc(st['query'])} |")
@@ -842,6 +867,50 @@ def cmd_bundle(a):
     if a.only is not None and any(o not in SOURCE_TYPES for o in a.only):
         die(f"--only takes {SOURCE_TYPES}")
     print(write_bundle(a.project, plan, state, a.only))
+
+
+def cmd_cleanup(a):
+    """Delete leftover NotebookLM notebooks of finished parts (and untracked '<project> · …' ones)."""
+    projects = sorted(p.parent.name for p in HOME.glob("*/plan.json")) if a.all else [slug(a.project)]
+    if not a.all and not (HOME / projects[0] / "plan.json").exists():
+        die(f"no project '{a.project}' in {HOME}")
+    c = client()
+    try:
+        live = {n.id: n.title for n in c.list_notebooks()}
+    except Exception as e:
+        die(f"could not list notebooks: {e}")
+    plan_out, tracked, states = [], set(), {}
+    for proj in projects:
+        state = states[proj] = read_json(HOME / proj / "state.json", {})
+        for st in state.values():
+            nb = st.get("notebook_id")
+            if not nb:
+                continue
+            tracked.add(nb)
+            if st["status"] in ("running", "pending"):
+                continue  # still in use
+            plan_out.append((proj, st, nb, live.get(nb)))
+    prefixes = tuple(f"{p} · " for p in projects + list(a.extra_prefix or []))
+    for nb, title in live.items():  # untracked notebooks named like ours
+        if nb not in tracked and title and title.startswith(prefixes):
+            plan_out.append((title.split(" · ", 1)[0], None, nb, title))
+    rows = []
+    for proj, st, nb, title in plan_out:
+        if title is None and st is not None:  # already gone on NotebookLM
+            st.update(notebook_id=None, deleted_notebook_id=nb, notebook_deleted_at=now())
+            rows.append({"project": proj, "notebook": nb, "result": "already gone"})
+            continue
+        if a.dry_run:
+            rows.append({"project": proj, "title": title, "result": "would delete"})
+            continue
+        ok = drop_notebook(c, st) if st is not None else bool(c.delete_notebook(nb))
+        rows.append({"project": proj, "title": title, "result": "deleted" if ok else "failed"})
+    if not a.dry_run:
+        for proj, state in states.items():  # persist state changes, refresh bundle links
+            if state:
+                write_json(HOME / proj / "state.json", state)
+                write_bundle(proj, read_json(HOME / proj / "plan.json"), state)
+    print(json.dumps({"notebooks": rows, "count": len(rows)}, ensure_ascii=False, indent=1))
 
 
 def cmd_status(a):
@@ -887,6 +956,8 @@ def main():
     s.add_argument("--workers", type=int, default=3, help="parallel Gemini extractions (sub-agent cap for deep-research: 3)")
     s.add_argument("--models", nargs="+", default=DEFAULT_MODELS, help="agy models, tried in order")
     s.add_argument("--no-facts", action="store_true", help="skip fact extraction")
+    s.add_argument("--keep-notebooks", action="store_true",
+                   help="keep each part's NotebookLM notebook (default: delete after saving the report)")
     s.add_argument("--stagger", type=float, default=5.0, help="seconds between starts")
     s.add_argument("--interval", type=int, default=30, help="seconds between polls")
     s.add_argument("--timeout", type=int, default=1700, help="stop waiting after N s (re-run resumes)")
@@ -903,6 +974,11 @@ def main():
     s = sp.add_parser("bundle", help="rebuild bundle.md / sources.csv")
     s.add_argument("project"); s.add_argument("--only", nargs="*"); s.set_defaults(fn=cmd_bundle)
     s = sp.add_parser("status"); s.add_argument("project"); s.set_defaults(fn=cmd_status)
+    s = sp.add_parser("cleanup", help="delete leftover NotebookLM notebooks of a project (or --all)")
+    s.add_argument("project", nargs="?"); s.add_argument("--all", action="store_true")
+    s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--extra-prefix", nargs="*", help="also delete untracked notebooks titled '<prefix> · …'")
+    s.set_defaults(fn=lambda a: cmd_cleanup(a) if (a.project or a.all) else die("give a project or --all"))
     s = sp.add_parser("list"); s.set_defaults(fn=cmd_list)
     s = sp.add_parser("parse", help="offline: re-parse a saved report.md")
     s.add_argument("file"); s.add_argument("--official", nargs="*"); s.set_defaults(fn=cmd_parse)
