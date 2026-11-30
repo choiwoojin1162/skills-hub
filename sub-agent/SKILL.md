@@ -7,7 +7,7 @@ description: Multi-agent orchestration guide across Claude Max, Google AI Pro, a
 
 The active model is the **conductor**. Do small solo tasks directly (1–2 file edits, tightly sequential steps, shared config/schema edits). Delegate or parallelize when any holds:
 - **Modular plan:** `docs/brief.md` splits work into independent modules (Fan-out cheap/mid → Fan-in strong model)
-- **Disjoint parallel work:** 2+ independent tasks touching separate files
+- **Disjoint parallel work:** 2+ independent tasks whose **writes** do not collide (reading the same source files/docs together is always fine)
 - **Context isolation:** wide repo sweeps or >100K/multimodal inputs
 - **Independent review:** high-impact logic/security/design check that code tests cannot verify alone
 - **Volume:** same judgment × dozens+ items → `ai_call.py` batch
@@ -42,7 +42,7 @@ Cost rule: **already-paid monthly subscription quotas only** (never billed AI AP
 
 ## 3. Parallel safety, Fan-in & anti-overkill caps
 - **Concurrency caps:** read-only explore **5** · file edits **3** · Google AI Pro **≤ 2** (`Neon`/`Carbon` **1** preferred) · ChatGPT Plus **≤ 2** (`Astra` **1**) · `ai_call.py` batch **3** · **all providers combined ≤ 6**.
-- **File ownership:** commit before parallel edits (`worktree` drops uncommitted changes). One owner per file; shared files (`package.json`, schemas, configs, lockfiles) are conductor-only. No nesting (depth = 1).
+- **File ownership (writes only):** multiple agents may freely **read** the same source files, `docs/brief.md`, and schemas. Only **concurrent writes** are separated: commit before parallel edits (`worktree` drops uncommitted changes), assign one writer per file, and let each child write its own module/output while the conductor merges any edits to shared files (`package.json`, schemas, entrypoints, configs) during Fan-in. No nesting (depth = 1).
 - **Self-contained brief (Fan-out):** children have zero thread history—never say "see above." Include: goal, shared contract path (`docs/brief.md` or schema), input paths, allowed/forbidden files, output format, self-check to run before reporting, and report limit (≤15 lines).
 - **Integrate & verify (Fan-in):** check each output against the agreed contract/file scope → merge & wire end-to-end (top tier) → run a 1-case E2E or automated Python check first.
 - **Anti-overkill & stop caps (no perfectionism loops):**

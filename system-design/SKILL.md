@@ -41,7 +41,7 @@ Group the work into cohesive modules by *job* (only as many as the problem actua
 - **Sequential bottleneck:** if two modules only share a data format, fix that schema first so they can run in parallel.
 - **Quota bottleneck:** don't waste top-tier models (Opus/Carbon) on file sweeps, bulk repetition, or isolated module builds — delegate those to Python or cheap/mid models, and reserve top-tier models for **shared contract design + final synthesis/integration**.
 - **Context bottleneck:** isolate wide file sweeps or >100K/multimodal inputs into subagents or Gemini so the main conductor stays clean.
-- **Collision bottleneck:** keep shared files (schemas, configs, `package.json`, entrypoints) conductor-only; give parallel modules disjoint files (or separate git worktrees).
+- **Collision bottleneck (writes only):** parallel agents can freely **read** the same source files and `docs/brief.md`. Only separate **concurrent writes** — let each parallel module write its own files/outputs (or use separate git worktrees), and have the conductor integrate any shared-file updates (schemas, configs, `package.json`, entrypoints) during Fan-in.
 
 Follow **sub-agent** for exact model slugs, call methods, and concurrency caps.
 
