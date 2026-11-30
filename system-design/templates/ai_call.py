@@ -32,13 +32,19 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-HUB = Path.home() / "skills-hub" / "agent-flow"
+HUB = Path.home() / "skills-hub" / "system-design"
 # 프로젝트에 복사해 써도 동작하도록: 옆에 있으면 그것을, 없으면 허브 원본을 쓴다.
 MODELS_PATH = next((p for p in (HERE / "models.json", HUB / "templates" / "models.json") if p.exists()),
                    HERE / "models.json")
 ENV_PATH = next((p for p in (HERE / ".env", HERE.parent / ".env", HUB / ".env") if p.exists()), HUB / ".env")
 TIMEOUT = 600
-STRIP_ENV = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CODEX_API_KEY")
+STRIP_ENV = (
+    # API 키 제거: CLI가 실수로 API 과금 모드로 바뀌지 않게 방지
+    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CODEX_API_KEY",
+    # T3 Code Antigravity 격리 변수 제거: T3 안에서 agy CLI 호출 시 본인 실제 로그인(~/.gemini)을 보게 함
+    "GEMINI_HOME", "ANTIGRAVITY_APP_DATA_DIR", "AGY_ACP_FORCE_FILE_STORAGE",
+    "AGY_AUTH_AGY_PATH", "ANTIGRAVITY_AGENT",
+)
 QUOTA_PAT = re.compile(
     r"rate.?limit|usage.?limit|quota|429|limit reached|exceeded|capacity|resource.?exhausted|too many requests|credit",
     re.I,
@@ -55,6 +61,8 @@ AGY_PROMPT = (
 )
 AGY_DENY = ["write_file(*)", "command(*)", "execute_url(*)", "mcp(*)"]
 _print_lock = threading.Lock()
+_agy_auth_lock = threading.Lock()
+_agy_auth_state: tuple[bool, str] | None = None
 
 
 class QuotaError(RuntimeError):
@@ -108,9 +116,10 @@ def est_tokens(text: str) -> int:
 
 def run(cmd: list[str], stdin_text: str | None, cwd: str) -> str:
     try:
+        kwargs = {"input": stdin_text} if stdin_text is not None else {"stdin": subprocess.DEVNULL}
         p = subprocess.run(
-            cmd, input=stdin_text, capture_output=True, text=True, encoding="utf-8",
-            errors="replace", cwd=cwd, env=child_env(), timeout=TIMEOUT,
+            cmd, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", cwd=cwd, env=child_env(), timeout=TIMEOUT, **kwargs,
         )
     except subprocess.TimeoutExpired:
         raise RouteError(f"시간 초과({TIMEOUT}s)")
@@ -147,7 +156,30 @@ def call_codex(model: str, prompt: str, tmp: str) -> str:
     return out.read_text(encoding="utf-8")
 
 
+def _check_agy_auth() -> None:
+    """agy CLI 로그인 상태를 프로세스당 1회 빠르게 확인한다(미로그인 시 60초 OAuth 대기 방지)."""
+    global _agy_auth_state
+    with _agy_auth_lock:
+        if _agy_auth_state is None:
+            try:
+                p = subprocess.run(
+                    [exe("agy"), "models"], stdin=subprocess.DEVNULL, capture_output=True,
+                    text=True, encoding="utf-8", errors="replace", env=child_env(), timeout=15,
+                )
+                out = (p.stdout or "") + "\n" + (p.stderr or "")
+                if p.returncode != 0 and re.search(r"sign in|authentication required|not logged in", out, re.I):
+                    _agy_auth_state = (False, "SKIP: agy CLI 미로그인 (터미널에서 'agy' 실행 후 로그인 필요)")
+                else:
+                    _agy_auth_state = (True, "")
+            except subprocess.TimeoutExpired:
+                _agy_auth_state = (True, "")  # 네트워크 지연이면 본 호출에서 판단
+        ok, msg = _agy_auth_state
+    if not ok:
+        raise RouteError(msg)
+
+
 def call_agy(model: str, prompt: str, tmp: str) -> str:
+    _check_agy_auth()
     # agy는 프롬프트를 stdin으로 받지 않는다. 긴 한글 프롬프트는 파일로 넘긴다.
     (Path(tmp) / "prompt.md").write_text(prompt, encoding="utf-8")
     # 실행마다 쓰기·명령·브라우저·MCP를 거부해서 읽기 전용으로 만든다(--mode plan과 --sandbox만으로는 파일 쓰기가 막히지 않음).
@@ -277,6 +309,8 @@ def render(template: str, item) -> str:
 def run_batch(items: list, template: str, tier: str = "low", schema: dict | None = None,
               out_path: str | None = None, workers: int = 3) -> list:
     """items를 병렬로 처리한다. out_path(JSONL)가 있으면 이미 끝난 항목은 건너뛰어 이어서 할 수 있다."""
+    if out_path:
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     done = {}
     if out_path and Path(out_path).exists():
         for line in Path(out_path).read_text(encoding="utf-8").splitlines():

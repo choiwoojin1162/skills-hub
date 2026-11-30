@@ -5,7 +5,8 @@
 
 $ErrorActionPreference = 'Stop'
 $hub = Split-Path -Parent $MyInvocation.MyCommand.Path
-$skills = @('deep-grill', 'agent-flow', 'sub-agent', 'deep-research', 'show-me')
+$skills = @('deep-grill', 'system-design', 'sub-agent', 'deep-research', 'brief-me')
+$retired = @('agent-flow', 'show-me')
 $targets = @(
     (Join-Path $HOME '.claude\skills'),
     (Join-Path $HOME '.codex\skills'),
@@ -14,6 +15,13 @@ $targets = @(
 
 foreach ($t in $targets) {
     if (-not (Test-Path $t)) { New-Item -ItemType Directory -Force $t | Out-Null }
+    foreach ($old in $retired) {
+        $oldPath = Join-Path $t $old
+        if (Test-Path $oldPath) {
+            Remove-Item -Recurse -Force $oldPath
+            Write-Output "구버전 제거: $old -> $t"
+        }
+    }
     foreach ($s in $skills) {
         $src = Join-Path $hub $s
         $dst = Join-Path $t $s

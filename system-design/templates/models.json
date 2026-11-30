@@ -1,0 +1,22 @@
+{
+  "_comment": "ai_call.py 라우팅 표 (구독 CLI 전용 — 추가 과금 API 경로 없음). 등급별로 위에서부터 시도하고, 한도·미로그인 시 다음 경로로 자동 넘어간다.",
+  "long_input_tokens": 100000,
+  "tiers": {
+    "low": [
+      {"provider": "agy",    "model": "gemini-3.8-flash-low",     "note": "Gemini 3.8 Flash (Google AI Pro, 5시간 회복 풀)"},
+      {"provider": "codex",  "model": "gpt-6-luna",               "note": "GPT-6 Luna (ChatGPT 구독)"},
+      {"provider": "claude", "model": "haiku",                    "note": "Claude Haiku (Claude Max 구독)"}
+    ],
+    "mid": [
+      {"provider": "agy",    "model": "gemini-4-neon-medium",     "note": "Gemini 4 Neon (Google AI Pro)"},
+      {"provider": "codex",  "model": "gpt-6.2-sol",              "note": "GPT-6.2 Sol (ChatGPT 구독)"},
+      {"provider": "agy",    "model": "claude-sonnet-5-5-medium", "note": "Antigravity 내 Sonnet (Google 한도 풀)"},
+      {"provider": "claude", "model": "sonnet",                   "note": "Claude Sonnet (Claude Max 구독)"}
+    ],
+    "high": [
+      {"provider": "agy",    "model": "gemini-4-carbon-high",     "note": "Gemini 4 Carbon (Google AI Pro)"},
+      {"provider": "codex",  "model": "gpt-6.2-astra",            "note": "GPT-6.2 Astra (ChatGPT 구독)"},
+      {"provider": "claude", "model": "opus",                     "note": "Claude Opus (Claude Max 구독)"}
+    ]
+  }
+}

@@ -302,12 +302,6 @@ def save_part(project: str, plan: dict, st: dict, c, poll: dict) -> dict:
     d = pdir(project) / "parts" / slug(st["name"])
     d.mkdir(parents=True, exist_ok=True)
     report = poll.get("report") or poll.get("summary") or ""
-    try:
-        raw = c._call_rpc(c.RPC_POLL_RESEARCH, [None, None, st["notebook_id"]],
-                          f"/notebook/{st['notebook_id']}")
-    except Exception as e:
-        raw = {"raw_poll_error": str(e), "parsed": poll}
-    write_json(d / "raw_poll.json", raw)
     write_json(d / "poll.json", poll)
     sources = build_sources(poll, report, plan.get("official_domains", []))
     write_json(d / "sources.json", sources)
@@ -341,8 +335,28 @@ def do_import(c, st: dict, poll: dict, which: str):
 # Gemini (via agy) extracts facts from each report; Python checks every fact
 # against the report text and merges everything into facts.md.
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "extract.md"
-DEFAULT_MODELS = ["gemini-4-neon-medium", "gemini-4-hydrogen-medium"]
+# 구독 CLI 전용 3사 분산 폴백 순서 (추가 과금 API 경로 사용 금지)
+DEFAULT_MODELS = [
+    "agy:gemini-4-hydrogen-medium",
+    "claude:sonnet",
+    "codex:gpt-6.1-terra",
+]
+SUBSCRIPTION_PROVIDERS = {"agy", "claude", "codex"}
 DROP_REASONS = ("off_topic", "repetition", "rhetoric", "speculation", "background")
+
+
+def _parse_route(spec: str) -> tuple[str, str]:
+    if ":" in spec:
+        prov, model = spec.split(":", 1)
+    elif spec in ("haiku", "sonnet", "opus", "fable") or spec.startswith("claude-"):
+        prov, model = "claude", spec
+    elif spec.startswith(("gpt-", "o1", "o3", "o4")):
+        prov, model = "codex", spec
+    else:
+        prov, model = "agy", spec
+    if prov not in SUBSCRIPTION_PROVIDERS:
+        raise ValueError(f"구독 CLI만 허용됩니다({sorted(SUBSCRIPTION_PROVIDERS)}): {spec}")
+    return prov, model
 NUM_RE = re.compile(r"\d+(?:[.,:]\d+)*")
 CITE_ANY_RE = re.compile(r"\[(?:cite:?\s*)?\d[\d\s,;\-–]*\]", re.I)
 BIB_HEAD_RE = re.compile(r"(참고|출처|인용|references|works cited|sources|bibliography)", re.I)
@@ -350,13 +364,13 @@ BIB_HEAD_RE = re.compile(r"(참고|출처|인용|references|works cited|sources|
 
 def _ai_call_module():
     here = Path(__file__).resolve()
-    for d in (Path.home() / "skills-hub" / "agent-flow" / "templates",
-              here.parents[2] / "agent-flow" / "templates"):
+    for d in (Path.home() / "skills-hub" / "system-design" / "templates",
+              here.parents[2] / "system-design" / "templates"):
         if (d / "ai_call.py").exists():
             sys.path.insert(0, str(d))
             import ai_call  # noqa: E402
             return ai_call
-    die("ai_call.py not found (agent-flow skill). Needed to call Gemini via agy.")
+    die("ai_call.py not found (system-design skill). Needed to run subscription CLI extraction.")
 
 
 def report_body(report: str) -> str:
@@ -452,21 +466,30 @@ def extract_part(project: str, plan: dict, st: dict, models: list[str], redo=Fal
               .replace("{request}", plan.get("request") or "-").replace("{part}", st["name"])
               .replace("{query}", st["query"]).replace("{report}", body))
     ai = _ai_call_module()
+    full_prompt = ai.WORKER_PREFIX + prompt
     errors, data, used = [], None, None
-    for m in models:
+    for spec in models:
+        prov, m = _parse_route(spec)
+        route_label = f"{prov}:{m}"
         for attempt in range(2):
             tmp = tempfile.mkdtemp(prefix="dr_extract_")
             try:
-                obj = ai.extract_json(ai.call_agy(m, prompt, tmp))
+                raw_out = ai.PROVIDERS[prov](m, full_prompt, tmp)
+                obj = ai.extract_json(raw_out)
                 if not isinstance(obj, dict) or not isinstance(obj.get("facts"), list):
                     raise ValueError("no facts list in output")
-                data, used = obj, m
+                data, used = obj, route_label
                 break
             except ai.QuotaError as e:
-                errors.append(f"{m}: quota {str(e)[:120]}")
+                errors.append(f"{route_label}: quota {str(e)[:120]}")
                 break
+            except ai.RouteError as e:
+                msg = str(e)
+                errors.append(f"{route_label}: {msg[:160]}")
+                if msg.startswith("SKIP"):
+                    break
             except Exception as e:
-                errors.append(f"{m}#{attempt + 1}: {str(e)[:200]}")
+                errors.append(f"{route_label}#{attempt + 1}: {str(e)[:200]}")
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
         if data:
@@ -544,8 +567,8 @@ def write_facts(project: str, plan: dict, state: dict) -> str | None:
         return f"- {f['text']} [{refs}]{mark}"
 
     L = [f"# {project} — 핵심 사실 정리", "",
-         "> NotebookLM 딥리서치 리포트에서 Gemini가 사실만 추려 낸 정리본이다. "
-         "각 줄은 리포트 원문 인용과 대조했고, 대조에 실패한 줄은 ⚠로 표시했다. 원문 전체: `bundle.md`.", "",
+         "> NotebookLM 딥리서치 리포트에서 사실만 추려 낸 정리본이다. "
+         "각 줄은 리포트 원문 인용과 대조했고, 대조에 실패한 줄은 ⚠로 표시했다.", "",
          f"- 요청: {plan.get('request') or '-'}",
          f"- 파트 {len(parts)}개 · 사실 {n_facts}개 (⚠ {n_warn}) · 추출 모델: {', '.join(m for m in models if m)}",
          f"- 작성: {now()}"]
@@ -582,7 +605,38 @@ def write_facts(project: str, plan: dict, state: dict) -> str | None:
               "`parts/<part>/facts.json`의 quote_ok · numbers_ok · cites로 원인을 볼 수 있다."]
     (pd / "facts.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     write_json(pd / "facts.json", all_rows)
-    return str(pd / "facts.md")
+    return {
+        "path": str(pd / "facts.md"),
+        "facts": n_facts,
+        "warn": n_warn,
+        "only": only,
+        "matched": len(in_filter),
+        "out_of_filter": len(out_filter),
+    }
+
+
+def prune_intermediates(project: str, plan_arg: str | None = None) -> list[str]:
+    """최종 facts.md/facts.json만 남기고 중간 기록·원본 덤프를 자동 정리한다."""
+    pd = pdir(project)
+    removed = []
+    parts_dir = pd / "parts"
+    if parts_dir.exists():
+        shutil.rmtree(parts_dir, ignore_errors=True)
+        removed.append("parts/")
+    for fname in ("bundle.md", "sources.csv", "sources.json", "plan.json", "state.json"):
+        p = pd / fname
+        if p.exists():
+            p.unlink(missing_ok=True)
+            removed.append(fname)
+    if plan_arg:
+        pp = Path(plan_arg).resolve()
+        try:
+            if pp.exists() and pp.parent == HOME.resolve() and pp.name.endswith("-plan.json"):
+                pp.unlink(missing_ok=True)
+                removed.append(pp.name)
+        except Exception:
+            pass
+    return removed
 
 
 def drop_notebook(c, st: dict) -> bool:
@@ -666,80 +720,82 @@ def cmd_run(a):
     for st in state.values():  # resume: completed parts without facts yet
         if st["status"] == "completed":
             submit(st)
-    while True:
-        running = [s for s in state.values() if s["status"] == "running"]
-        pending = [s for s in state.values() if s["status"] == "pending"]
-        # fill free slots
-        for st in pending[: max(0, a.max_parallel - len(running))]:
-            try:
-                if not st.get("notebook_id"):
-                    nb = c.create_notebook(f"{a.project} · {st['name']}")
-                    if not nb:
-                        raise RuntimeError("create_notebook returned None")
-                    st["notebook_id"] = nb.id
-                r = c.start_research(st["notebook_id"], st["query"], source="web", mode=st["mode"])
-                if not r:
-                    raise RuntimeError("start_research returned None")
-                st.update(status="running", task_id=r.get("task_id"), started_at=now(), error=None)
-                log(f"{st['name']}: started ({st['mode']}) {NB_URL.format(st['notebook_id'])}")
-            except Exception as e:
-                st.update(status="failed", error=f"start: {e}"[:500])
-                log(f"{st['name']}: start failed: {e}")
+    try:
+        while True:
+            running = [s for s in state.values() if s["status"] == "running"]
+            pending = [s for s in state.values() if s["status"] == "pending"]
+            # fill free slots
+            for st in pending[: max(0, a.max_parallel - len(running))]:
+                try:
+                    if not st.get("notebook_id"):
+                        nb = c.create_notebook(f"{a.project} · {st['name']}")
+                        if not nb:
+                            raise RuntimeError("create_notebook returned None")
+                        st["notebook_id"] = nb.id
+                    r = c.start_research(st["notebook_id"], st["query"], source="web", mode=st["mode"])
+                    if not r:
+                        raise RuntimeError("start_research returned None")
+                    st.update(status="running", task_id=r.get("task_id"), started_at=now(), error=None)
+                    log(f"{st['name']}: started ({st['mode']}) {NB_URL.format(st['notebook_id'])}")
+                except Exception as e:
+                    st.update(status="failed", error=f"start: {e}"[:500])
+                    log(f"{st['name']}: start failed: {e}")
+                write_json(pd / "state.json", state)
+                time.sleep(a.stagger)
+            running = [s for s in state.values() if s["status"] == "running"]
+            pending = [s for s in state.values() if s["status"] == "pending"]
+            if not running and not pending:
+                break
+            # poll running parts
+            errors = 0
+            for st in running:
+                try:
+                    poll = c.poll_research(st["notebook_id"], target_task_id=st.get("task_id"),
+                                           target_query=st["query"])
+                    status = (poll or {}).get("status", "no_research")
+                    if status == "completed":
+                        st["_project"] = a.project
+                        save_part(a.project, plan, st, c, poll)
+                        if a.import_sources != "none":
+                            try:
+                                st["imported"] = do_import(c, st, poll, a.import_sources)
+                            except Exception as e:
+                                st["import_error"] = str(e)[:300]
+                        st.pop("_project", None)
+                        log(f"{st['name']}: completed — report {st['report_chars']} chars, "
+                            f"{st['sources']} sources ({st['cited']} cited)")
+                        if a.import_sources == "none" and not a.keep_notebooks and drop_notebook(c, st):
+                            log(f"{st['name']}: notebook deleted (report saved locally)")
+                        write_json(pd / "state.json", state)
+                        submit(st)
+                    elif status == "no_research":
+                        started = dt.datetime.fromisoformat(st["started_at"])
+                        if (dt.datetime.now().astimezone() - started).total_seconds() > 180:
+                            st.update(status="failed", error="task not found by poll")
+                            log(f"{st['name']}: failed (task not found)")
+                    else:
+                        log(f"{st['name']}: {status}")
+                except Exception as e:
+                    errors += 1
+                    log(f"{st['name']}: poll error: {str(e)[:200]}")
+                write_json(pd / "state.json", state)
+            err_rounds = err_rounds + 1 if running and errors == len(running) else 0
+            if err_rounds >= 3:
+                die("every poll failed 3 rounds in a row (auth expired?). Run `nlm login`, then re-run "
+                    "`dr run` — progress is kept.", 2)
+            if time.monotonic() >= deadline:
+                log("timeout — re-run `dr run` to keep waiting; progress is kept.")
+                break
+            if any(s["status"] in ("running", "pending") for s in state.values()):
+                time.sleep(a.interval)
+    finally:
+        if not a.keep_notebooks:
+            for st in state.values():
+                if st["status"] == "failed" and drop_notebook(c, st):
+                    log(f"{st['name']}: failed part's notebook deleted")
             write_json(pd / "state.json", state)
-            time.sleep(a.stagger)
-        running = [s for s in state.values() if s["status"] == "running"]
-        pending = [s for s in state.values() if s["status"] == "pending"]
-        if not running and not pending:
-            break
-        # poll running parts
-        errors = 0
-        for st in running:
-            try:
-                poll = c.poll_research(st["notebook_id"], target_task_id=st.get("task_id"),
-                                       target_query=st["query"])
-                status = (poll or {}).get("status", "no_research")
-                if status == "completed":
-                    st["_project"] = a.project
-                    save_part(a.project, plan, st, c, poll)
-                    if a.import_sources != "none":
-                        try:
-                            st["imported"] = do_import(c, st, poll, a.import_sources)
-                        except Exception as e:
-                            st["import_error"] = str(e)[:300]
-                    st.pop("_project", None)
-                    log(f"{st['name']}: completed — report {st['report_chars']} chars, "
-                        f"{st['sources']} sources ({st['cited']} cited)")
-                    if a.import_sources == "none" and not a.keep_notebooks and drop_notebook(c, st):
-                        log(f"{st['name']}: notebook deleted (report saved locally)")
-                    write_json(pd / "state.json", state)
-                    submit(st)
-                elif status == "no_research":
-                    started = dt.datetime.fromisoformat(st["started_at"])
-                    if (dt.datetime.now().astimezone() - started).total_seconds() > 180:
-                        st.update(status="failed", error="task not found by poll")
-                        log(f"{st['name']}: failed (task not found)")
-                else:
-                    log(f"{st['name']}: {status}")
-            except Exception as e:
-                errors += 1
-                log(f"{st['name']}: poll error: {str(e)[:200]}")
-            write_json(pd / "state.json", state)
-        err_rounds = err_rounds + 1 if running and errors == len(running) else 0
-        if err_rounds >= 3:
-            die("every poll failed 3 rounds in a row (auth expired?). Run `nlm login`, then re-run "
-                "`dr run` — progress is kept.", 2)
-        if time.monotonic() >= deadline:
-            log("timeout — re-run `dr run` to keep waiting; progress is kept.")
-            break
-        if any(s["status"] in ("running", "pending") for s in state.values()):
-            time.sleep(a.interval)
-    if not a.keep_notebooks:
-        for st in state.values():
-            if st["status"] == "failed" and drop_notebook(c, st):
-                log(f"{st['name']}: failed part's notebook deleted")
-        write_json(pd / "state.json", state)
-    out = write_bundle(a.project, plan, state, a.only)
-    facts_out = None
+
+    facts_info = None
     if pool:
         for name, fu in futures.items():
             try:
@@ -751,10 +807,28 @@ def cmd_run(a):
                 log(f"{name}: fact extraction failed: {str(e)[:200]}")
         pool.shutdown()
         write_json(pd / "state.json", state)
-        facts_out = write_facts(a.project, plan, state)
-    print(json.dumps({"facts": facts_out, "bundle": out, "parts": {k: {f: v.get(f) for f in (
-        "status", "report_chars", "sources", "cited", "facts", "facts_warn", "facts_error", "imported",
-        "error")} for k, v in state.items()}}, ensure_ascii=False, indent=1))
+        facts_info = write_facts(a.project, plan, state)
+
+    all_clean = (
+        bool(facts_info)
+        and all(st.get("status") == "completed" and not st.get("facts_error") for st in state.values())
+    )
+    bundle_out = None
+    cleaned = []
+    if all_clean and not a.keep_raw:
+        cleaned = prune_intermediates(a.project, a.plan)
+    else:
+        bundle_out = write_bundle(a.project, plan, state, a.only)
+
+    print(json.dumps({
+        "facts": facts_info["path"] if facts_info else None,
+        "summary": {k: facts_info[k] for k in ("facts", "warn", "only", "matched", "out_of_filter")} if facts_info else None,
+        "bundle": bundle_out,
+        "cleaned": cleaned,
+        "parts": {k: {f: v.get(f) for f in (
+            "status", "report_chars", "sources", "cited", "facts", "facts_warn", "facts_model",
+            "facts_error", "imported", "error")} for k, v in state.items()},
+    }, ensure_ascii=False, indent=1))
 
 
 def cmd_facts(a):
@@ -781,7 +855,12 @@ def cmd_facts(a):
         else:
             state[name]["facts_error"] = r["error"]
     write_json(pd / "state.json", state)
-    print(json.dumps({"facts": write_facts(a.project, plan, state), "parts": res}, ensure_ascii=False, indent=1))
+    info = write_facts(a.project, plan, state)
+    print(json.dumps({
+        "facts": info["path"] if info else None,
+        "summary": info,
+        "parts": res,
+    }, ensure_ascii=False, indent=1))
 
 
 def _esc(s) -> str:
@@ -928,10 +1007,20 @@ def cmd_status(a):
 
 def cmd_list(a):
     out = []
-    for p in sorted(HOME.glob("*/plan.json")):
-        st = read_json(p.parent / "state.json", {})
-        out.append({"project": p.parent.name, "parts": len(st),
-                    "completed": sum(1 for v in st.values() if v["status"] == "completed")})
+    seen = set()
+    for d in sorted(p for p in HOME.iterdir() if p.is_dir()) if HOME.exists() else []:
+        has_plan = (d / "plan.json").exists()
+        has_facts = (d / "facts.md").exists()
+        if not has_plan and not has_facts:
+            continue
+        seen.add(d.name)
+        st = read_json(d / "state.json", {}) if has_plan else {}
+        out.append({
+            "project": d.name,
+            "facts": has_facts,
+            "parts": len(st) if st else None,
+            "completed": sum(1 for v in st.values() if v["status"] == "completed") if st else None,
+        })
     print(json.dumps({"home": str(HOME), "projects": out}, ensure_ascii=False, indent=1))
 
 
@@ -954,8 +1043,11 @@ def main():
     s.add_argument("project"); s.add_argument("--plan", help="plan JSON (first run, or to add parts)")
     s.add_argument("--max-parallel", type=int, default=MAX_PARTS)
     s.add_argument("--workers", type=int, default=3, help="parallel Gemini extractions (sub-agent cap for deep-research: 3)")
-    s.add_argument("--models", nargs="+", default=DEFAULT_MODELS, help="agy models, tried in order")
+    s.add_argument("--models", nargs="+", default=DEFAULT_MODELS,
+                   help="subscription CLI routes in fallback order (agy/claude/codex only)")
     s.add_argument("--no-facts", action="store_true", help="skip fact extraction")
+    s.add_argument("--keep-raw", action="store_true",
+                   help="keep intermediate parts/, bundle.md, plan/state after clean completion")
     s.add_argument("--keep-notebooks", action="store_true",
                    help="keep each part's NotebookLM notebook (default: delete after saving the report)")
     s.add_argument("--stagger", type=float, default=5.0, help="seconds between starts")
