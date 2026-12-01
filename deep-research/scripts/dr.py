@@ -3,7 +3,7 @@
 
 1. NotebookLM does the research: one notebook per part (max 5), all at the same time.
 2. Each finished report is saved unchanged (bundle.md is the verbatim backup).
-3. A subscription CLI (Sol, then Haiku, then Neon as fallback) extracts the facts from each report and
+3. Gemini (agy: Neon, Hydrogen as fallback) extracts the facts from each report and
    decides what to leave out. Python checks every fact against the report
    (exact quote, same numbers, valid citation) and merges them into facts.md.
 
@@ -332,7 +332,7 @@ def do_import(c, st: dict, poll: dict, which: str):
 
 
 # ------------------------------------------------------------ fact extraction
-# A subscription CLI extracts facts from each report; Python checks every fact
+# Gemini (via agy) extracts facts from each report; Python checks every fact
 # against the report text and merges everything into facts.md.
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "extract.md"
 # 구독 CLI 전용 3사 분산 폴백 순서 (추가 과금 API 경로 사용 금지)
@@ -1042,7 +1042,7 @@ def main():
     s = sp.add_parser("run", help="start parts in parallel, wait, save, bundle (re-runnable)")
     s.add_argument("project"); s.add_argument("--plan", help="plan JSON (first run, or to add parts)")
     s.add_argument("--max-parallel", type=int, default=MAX_PARTS)
-    s.add_argument("--workers", type=int, default=2, help="parallel extractions (2 = ChatGPT Plus / Google AI Pro concurrency cap)")
+    s.add_argument("--workers", type=int, default=3, help="parallel Gemini extractions (sub-agent cap for deep-research: 3)")
     s.add_argument("--models", nargs="+", default=DEFAULT_MODELS,
                    help="subscription CLI routes in fallback order (agy/claude/codex only)")
     s.add_argument("--no-facts", action="store_true", help="skip fact extraction")
@@ -1059,9 +1059,9 @@ def main():
     s.add_argument("--retry-failed", action="store_true")
     s.add_argument("--force", action="store_true", help="re-run parts even if done")
     s.set_defaults(fn=cmd_run)
-    s = sp.add_parser("facts", help="(re)extract facts and rebuild facts.md")
+    s = sp.add_parser("facts", help="(re)extract facts with Gemini and rebuild facts.md")
     s.add_argument("project"); s.add_argument("--part", nargs="*"); s.add_argument("--redo", action="store_true")
-    s.add_argument("--workers", type=int, default=2); s.add_argument("--models", nargs="+", default=DEFAULT_MODELS)
+    s.add_argument("--workers", type=int, default=3); s.add_argument("--models", nargs="+", default=DEFAULT_MODELS)
     s.set_defaults(fn=cmd_facts)
     s = sp.add_parser("bundle", help="rebuild bundle.md / sources.csv")
     s.add_argument("project"); s.add_argument("--only", nargs="*"); s.set_defaults(fn=cmd_bundle)
