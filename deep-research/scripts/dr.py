@@ -337,10 +337,10 @@ def do_import(c, st: dict, poll: dict, which: str):
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "extract.md"
 # 구독 CLI 전용 3사 분산 폴백 순서 (추가 과금 API 경로 사용 금지)
 DEFAULT_MODELS = [
-    "agy:gemini-4-hydrogen-medium",
-    "claude:sonnet",
-    "codex:gpt-6.1-terra",
-]
+    "codex:gpt-6.2-sol",
+    "claude:haiku",
+    "agy:gemini-4-neon-medium",
+]  # 12-02 추출 시험: Sol·Haiku가 가장 많이 뽑고 오류 0개, Hydrogen이 가장 적고 오류 최다
 SUBSCRIPTION_PROVIDERS = {"agy", "claude", "codex"}
 DROP_REASONS = ("off_topic", "repetition", "rhetoric", "speculation", "background")
 

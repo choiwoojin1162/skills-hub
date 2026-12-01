@@ -18,21 +18,28 @@ The active model is the **conductor**. Do small solo tasks directly (1–2 file 
 Accounts: **Claude Max (5x, primary)** · **Google AI Pro ×1 ($20 tier)** · **ChatGPT Plus ×1 ($20 tier)**.
 Cost rule: **already-paid monthly subscription quotas only** (never billed AI APIs unless explicitly asked); never put API keys in global env vars.
 
-| Role | 1st choice | Escalate | Quota fallback | Notes |
+Balance goal: spend the three subscriptions in proportion to their size (about **Claude 70 : Google 15 : ChatGPT 15**). When quality is equal, give the job to the least-used account. Claude keeps only work where it leads clearly: user-facing writing, explanation/problem editing in the user's voice, design and conducting, long intent-following coding. Open the **main thread** on the account that fits the job (most quota is spent in main threads, not subagents).
+
+| Role | 1st choice | 2nd | 3rd | Notes |
 |---|---|---|---|---|
-| Design, shared contracts, Fan-in synthesis | Claude `Opus` (main) | `Fable` (rare) | Gemini `Neon` | Conductor |
-| Parallel module coding, docs | Claude `Sonnet` | `Opus` | Codex `Sol` | Spread across vendors |
-| Repo explore, classify, extract (≤100K) | Claude `Haiku` | `Sonnet` | Gemini `Flash` | Fast low-cost sweeps |
-| >100K input, PDF/video/audio, research | Gemini `Neon` | `Carbon` | Claude `Sonnet` (chunked) | Save Pro quota for this |
-| Fast UI build from clear spec | Gemini `Hydrogen` | `Neon` | Claude `Sonnet` | Concrete spec required |
-| Cross-vendor code review (non-trivial only) | Codex `Sol` | `Astra` (critical only) | Gemini `Neon` | Compress diff ≤30K |
-| Design / security cross-audit | Gemini `Carbon` | — | Codex `Astra` | High-risk changes only |
-| Screenshots, UI/GUI visual check | Codex `Terra` | `Neon` | Claude `Sonnet` | Visual inspection |
-| Bulk repeat judgment | `ai_call.py` low (`Flash`→`Luna`→`Haiku`) | mid tier | — | Python handles I/O & checks |
+| Design, shared contracts, Fan-in synthesis | Claude `Opus` (main) | Gemini `Neon` | Codex `Sol` | Conductor. `Fable` only after 2 failures, effort ≤ xhigh |
+| Writing for people, explanation drafts, problem design | Claude `Opus` / `Sonnet` | Codex `Sol` | Gemini `Neon` | Biggest Claude lead |
+| Long intent-following coding | Claude `Opus` | `Fable` (rare) | Gemini `Neon` | |
+| Scoped fixes, small features | Codex `Sol` | Claude `Sonnet` | Codex `Terra` | Always give Sol a clear system brief |
+| Math/answer review, PPT fact check | Codex `Terra` | Codex `Sol` | Gemini `Hydrogen` | 12-02 test: all 6 models 6/6. Long 4-pt solutions → `Sol` |
+| Hard math, alternative solutions | Codex `Sol` | Codex `Astra` | Gemini `Neon` | |
+| Code review, bug hunt, security audit | Gemini `Neon` | Codex `Sol` | Codex `Astra` | Neon #1 on bug hunt. `Carbon` only for ~1M-token inputs |
+| Research, >100K input, PDF/video/audio, finance/legal docs | Gemini `Neon` | Gemini `Hydrogen` | Claude `Opus` | |
+| Data analysis, SQL, charts | Gemini `Hydrogen` | Codex `Sol` | Claude `Sonnet` | |
+| Fact extraction, long-log summarizing | Codex `Sol` | Claude `Haiku` (≤100K) | Gemini `Neon` | 12-02 test: Sol/Haiku most facts, 0 errors; Hydrogen fewest |
+| Classify, fill, tag (≤100K) | Claude `Haiku` | Codex `Terra` | Gemini `Hydrogen` | Haiku ≈0.05× Sonnet quota |
+| Screenshots, UI/GUI/PDF visual check | Codex `Terra` | Gemini `Neon` | Claude `Sonnet` | |
+| Parallel worker subagents | Codex `Terra` | Claude `Sonnet` | Gemini `Hydrogen` | 3–5 at once |
+| Bulk repeat judgment | `ai_call.py` low (`Haiku`→`Flash`→`Luna`) | mid tier | — | Python handles I/O & checks |
 | Deterministic work (parse, filter, test, merge) | Plain Python | — | — | Always before AI |
 
 - **Model IDs (never hardcode stale versions):** use `orchestrator_capabilities` for exact T3 `delegate_task` IDs/options, and `system-design/templates/models.json` for `ai_call.py` batch IDs.
-- **Rules:** escalate stepwise (never start with `Fable`/`Astra`/`Carbon`); reviewer ≠ author's vendor; compress GPT input ≤30K; route >100K to Gemini; spread parallel work across all 3 accounts instead of piling onto one $20 account.
+- **Rules:** escalate stepwise (never start with `Fable`/`Astra`/`Carbon`); reviewer ≠ author's vendor for hard reviews (easy reviews showed no difference); compress GPT input ≤30K; route >100K to Gemini; spread parallel work across all 3 accounts instead of piling onto one $20 account.
 
 ## 2. How to call
 - **Same provider, default model:** native subagent — Claude `Agent`, Antigravity `invoke_subagent`, Codex `spawn_agent`.

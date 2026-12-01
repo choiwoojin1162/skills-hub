@@ -17,7 +17,7 @@ CLI: `python "%USERPROFILE%\skills-hub\deep-research\scripts\dr.py"` (below `dr`
 |---|---|
 | Split parts, write queries | Conductor (you) |
 | Research | NotebookLM Deep Research, all parts at once (max 5) |
-| Extract facts, keep/drop | Subscription CLI chain (zero extra API cost, 3 at a time): `agy:gemini-4-hydrogen-medium` → `claude:sonnet` → `codex:gpt-6.1-terra` |
+| Extract facts, keep/drop | Subscription CLI chain (zero extra API cost, 3 at a time): `codex:gpt-6.2-sol` → `claude:haiku` → `agy:gemini-4-neon-medium` |
 | Check, merge & clean up | Python (`dr.py`) |
 
 Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
@@ -53,6 +53,6 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
 
 ## Notes
 - Deep research is web only (no Drive). One deep run uses ~1–2% of NotebookLM's rolling quota (`nlm usage`).
-- Extraction uses **already-paid subscription CLIs only** (never billed API keys). If `agy` is signed out or hits quota, `dr.py` automatically falls back to `claude:sonnet` → `codex:gpt-6.1-terra`.
+- Extraction uses **already-paid subscription CLIs only** (never billed API keys). If `codex` is signed out or hits quota, `dr.py` automatically falls back to `claude:haiku` → `agy:gemini-4-neon-medium`. Haiku: keep each report under 100K tokens (5x price above).
 - Source types use domain rules; check the excluded section if precision matters.
 - Leftover notebooks from crashed runs: `dr cleanup --all --dry-run` / `dr cleanup --all`.
