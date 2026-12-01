@@ -17,7 +17,7 @@ CLI: `python "%USERPROFILE%\skills-hub\deep-research\scripts\dr.py"` (below `dr`
 |---|---|
 | Split parts, write queries | Conductor (you) |
 | Research | NotebookLM Deep Research, all parts at once (max 5) |
-| Extract facts, keep/drop | Subscription CLI chain (zero extra API cost, 3 at a time): `codex:gpt-6.2-sol` → `claude:haiku` → `agy:gemini-4-neon-medium` |
+| Extract facts, keep/drop | Subscription CLI chain (zero extra API cost, 2 at a time): `codex:gpt-6.2-sol` → `claude:haiku` → `agy:gemini-4-neon-medium` |
 | Check, merge & clean up | Python (`dr.py`) |
 
 Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
@@ -36,7 +36,7 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
    - **`only`:** `academic` · `official` · `news` · `community` · `other`. "논문만" → `["academic"]`; "공식문서만" → `["official"]` + `official_domains`. Facts backed only by other source types move to their own section; nothing is deleted.
    - **Scope:** if period or source type is unclear, ask one question first. Otherwise run without asking.
 3. **Run:** `dr run <project> --plan <plan.json>` as a **long-running background command**.
-   - Research takes 5–15 minutes, then extraction takes 2–5 minutes per part (allow 30 minutes).
+   - Research takes 5–15 minutes, then extraction takes 2–6 minutes per part (allow 30 minutes).
    - Interrupted or timed out → `dr run <project>` resumes from saved intermediate state.
    - Failed parts → `--retry-failed`. Exit code 2 → auth expired (`nlm login`, then re-run).
    - Once all parts and extraction succeed, `dr.py` **automatically deletes** the temporary NotebookLM notebooks and intermediate local files (`parts/`, `bundle.md`, temp plan/state), leaving only `facts.md` and `facts.json`. Pass `--keep-raw` only if raw reports must be kept.
