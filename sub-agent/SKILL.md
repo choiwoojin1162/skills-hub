@@ -31,8 +31,9 @@ Cost & freshness: **already-paid monthly subscriptions only** (no billed AI APIs
 | Design, shared contracts, Fan-in synthesis | Claude `Opus` | Gemini `Neon` | Conductor |
 | Parallel module coding, writing, UI/layout | Claude `Sonnet` | Codex `Sol` / Gemini `Hydrogen` | Spread across vendors |
 | Scoped fixes, extraction, organizing records | Codex `Sol` | Claude `Sonnet` | Give explicit step/tool instructions |
-| Code review & independent design audit | Gemini `Neon` | Codex `Sol` | Reviewer ≠ author's vendor |
-| Precision error & visual check (math solutions/items, UI/PDF) | Codex `Terra` | Gemini `Neon` | Run Python check first when possible |
+| Code review & independent design audit | Gemini `Neon` | Codex `Sol` | For cross-vendor review, pick the first available reviewer from a different provider than the author |
+| High-school math error review (solutions and practice problems) | Codex `Terra` | Gemini `Neon` | Run deterministic checks first when available |
+| UI, screenshot and PDF visual checks | Codex `Terra` | Gemini `Neon` | Inspect the rendered result |
 | Fast explore, classify, summarize (≤100K) | Claude `Haiku` | Gemini `Flash` | Minimal quota cost |
 | >100K input, PDF/video/audio, deep web materials | Gemini `Neon` | Gemini `Hydrogen` | Avoid Haiku >100K |
 | Bulk repeat judgment | `ai_call.py` low (`models.json`) | mid tier | Python handles I/O, checks & resume |

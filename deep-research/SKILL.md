@@ -36,7 +36,7 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
    - **`only`:** `academic` · `official` · `news` · `community` · `other`. "논문만" → `["academic"]`; "공식문서만" → `["official"]` + `official_domains`. Facts backed only by other source types move to their own section; nothing is deleted.
    - **Scope:** if period or source type is unclear, ask one question first. Otherwise run without asking.
 3. **Run:** `dr run <project> --plan <plan.json>` as a **long-running background command**.
-   - Research takes 5–15 minutes, then extraction runs **2 parts in parallel by default** (`--workers 2`, same for `dr facts` re-extraction; 2–6 minutes per part, allow 30 minutes).
+   - Research takes 5–15 minutes. Extraction takes 2–6 minutes per part. Allow 30 minutes for the full run.
    - Interrupted or timed out → `dr run <project>` resumes from saved intermediate state.
    - Failed parts → `--retry-failed`. Exit code 2 → auth expired (`nlm login`, then re-run).
    - Once all parts and extraction succeed, `dr.py` **automatically deletes** the temporary NotebookLM notebooks and intermediate local files (`parts/`, `bundle.md`, temp plan/state), leaving only `facts.md` and `facts.json`. Pass `--keep-raw` only if raw reports must be kept.
@@ -53,6 +53,6 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
 
 ## Notes
 - Deep research is web only (no Drive). One deep run uses ~1–2% of NotebookLM's rolling quota (`nlm usage`).
-- Extraction uses **already-paid subscription CLIs only** (never billed API keys), following `dr.py` `DEFAULT_MODELS` (`Sol` → `Haiku` → `Neon`, 2 in parallel by default). Keep individual reports under 100K tokens when falling back to `Haiku`.
+- Keep individual reports under 100K tokens when falling back to `Haiku`.
 - Source types use domain rules; check the excluded section if precision matters.
 - Leftover notebooks from crashed runs: `dr cleanup --all --dry-run` / `dr cleanup --all`.
