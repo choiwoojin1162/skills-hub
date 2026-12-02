@@ -3,9 +3,9 @@
   "long_input_tokens": 100000,
   "tiers": {
     "low": [
+      {"provider": "claude", "model": "haiku",                    "note": "Claude Haiku (Claude Max 구독)"},
       {"provider": "agy",    "model": "gemini-3.8-flash-low",     "note": "Gemini 3.8 Flash (Google AI Pro, 5시간 회복 풀)"},
-      {"provider": "codex",  "model": "gpt-6-luna",               "note": "GPT-6 Luna (ChatGPT 구독)"},
-      {"provider": "claude", "model": "haiku",                    "note": "Claude Haiku (Claude Max 구독)"}
+      {"provider": "codex",  "model": "gpt-6-luna",               "note": "GPT-6 Luna (ChatGPT 구독)"}
     ],
     "mid": [
       {"provider": "agy",    "model": "gemini-4-neon-medium",     "note": "Gemini 4 Neon (Google AI Pro)"},
@@ -14,9 +14,8 @@
       {"provider": "claude", "model": "sonnet",                   "note": "Claude Sonnet (Claude Max 구독)"}
     ],
     "high": [
-      {"provider": "agy",    "model": "gemini-4-carbon-high",     "note": "Gemini 4 Carbon (Google AI Pro)"},
-      {"provider": "codex",  "model": "gpt-6.2-astra",            "note": "GPT-6.2 Astra (ChatGPT 구독)"},
-      {"provider": "claude", "model": "opus",                     "note": "Claude Opus (Claude Max 구독)"}
+      {"provider": "claude", "model": "opus",                    "note": "Claude Opus (Claude Max 구독)"},
+      {"provider": "agy",    "model": "gemini-4-neon-medium",    "note": "Gemini 4 Neon (Google AI Pro)"}
     ]
   }
 }

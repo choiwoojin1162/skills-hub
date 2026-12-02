@@ -11,7 +11,7 @@ Turn the confirmed intent in `docs/brief.md` into a clear, practical execution a
 1. **Think critically — never just transcribe:** challenge the brief from an engineering angle before laying out modules. If there is a simpler, faster, cheaper, or more reliable way to achieve the user's goal — or a hidden bottleneck/over-engineering trap — **proactively propose concrete improvement ideas** and let the user accept, adjust, or reject them.
 2. **Python first, subscription AI only:** anything deterministic or rule-based is Python (cost 0). All AI work runs **strictly inside already-paid monthly subscription quotas** (`claude`, `codex`, `agy` CLIs / T3 delegation — never extra billed AI APIs unless explicitly asked).
 3. **Never split mechanically:** do not force a fixed number of modules or fixed stages. Split only where Python/AI boundaries, real parallelism, context isolation, or verification genuinely benefit. If 2 simple modules in sequence is cleaner than 5 in parallel, choose 2.
-4. **Tiered Fan-out → Fan-in (when work splits):** lock shared data contracts first when modules depend on them → run independent modules in parallel using cheap/mid models (Flash, Hydrogen, Haiku, Luna, Sonnet, Sol) → synthesize, integrate, and verify with a strong model (Opus, Neon, Carbon).
+4. **Tiered Fan-out → Fan-in (when work splits):** lock shared data contracts first when modules depend on them → run independent modules in parallel using cheap/mid models (Flash, Hydrogen, Haiku, Luna, Sonnet, Sol) → synthesize, integrate, and verify with a strong model (Opus, Neon).
 
 ## 1. Anchor to `docs/brief.md` & critique first
 - `docs/brief.md` exists → read it as the baseline; never re-ask settled intent.
@@ -34,16 +34,16 @@ Pick the **cheapest row that fits**, and write a one-line **reason** so the user
 | **AI Agent (subagent / delegation)** | Writing module code, UI builds, open-ended research, complex reasoning, final synthesis | monthly subscription |
 | **Human** | Final approval, taste, irreversible actions (deploy, delete, pay) | — |
 
-Use the hub original `ai_call.py` (`%USERPROFILE%\skills-hub\system-design\templates\ai_call.py`) by default (copy into `scripts/` only for standalone repos). Run `--dry-run` before large batches.
+Use the hub original `ai_call.py` (`%USERPROFILE%\skills-hub\system-design\templates\ai_call.py`) by default (copy into `scripts/` only for standalone repos). Low/mid/high batch routing follows `system-design/templates/models.json` as the live source of truth. Run `--dry-run` before large batches.
 
 ## 3. Split naturally & check 4 bottlenecks
 Group the work into cohesive modules by *job* (only as many as the problem actually needs) with explicit `Input → Output` contracts, then check only the bottlenecks that actually apply:
 - **Sequential bottleneck:** if two modules only share a data format, fix that schema first so they can run in parallel.
-- **Quota bottleneck:** don't waste top-tier models (Opus/Carbon) on file sweeps, bulk repetition, or isolated module builds — delegate those to Python or cheap/mid models, and reserve top-tier models for **shared contract design + final synthesis/integration**.
+- **Quota bottleneck:** don't waste top-tier models (Opus/Neon) on file sweeps, bulk repetition, or isolated module builds — delegate those to Python or cheap/mid models, and reserve top-tier models for **shared contract design + final synthesis/integration**.
 - **Context bottleneck:** isolate wide file sweeps or >100K/multimodal inputs into subagents or Gemini so the main conductor stays clean.
 - **Collision bottleneck (writes only):** parallel agents can freely **read** the same source files and `docs/brief.md`. Only separate **concurrent writes** — let each parallel module write its own files/outputs (or use separate git worktrees), and have the conductor integrate any shared-file updates (schemas, configs, `package.json`, entrypoints) during Fan-in.
 
-Follow **sub-agent** for exact model slugs, call methods, and concurrency caps.
+Follow **sub-agent** for role routing, cross-vendor review assignment, call methods, and concurrency caps.
 
 ## 4. Update `docs/brief.md` in place and review
 Append (or update) a concise **`## 실행 구조 & 작업 계획`** section directly inside **`docs/brief.md`** — preserving the user's confirmed Intent & Decisions (if critical review exposes a conflict or a better simplification, flag it explicitly so the user can approve or adjust):
@@ -60,8 +60,8 @@ Append (or update) a concise **`## 실행 구조 & 작업 계획`** section dire
 | … | … | Plain Python | 규칙 기반 처리라 AI 불필요 | … → … | … |
 | … | … | Python + `ai_call.py` (저가) | 동일 반복 판단만 구독 저가 모델 | … → … | … |
 
-### 3. 제작·병렬·종합 순서
-(이 프로젝트에 실제로 맞는 순서만 간결히 정리 — 공유 계약 고정, 병렬 제작 모듈과 모델 층, 상위 모델 종합·E2E 검증, 실패 시 대응, 사람 확인 게이트)
+### 3. 제작·병렬·검토·종합 순서
+(이 프로젝트에 실제로 맞는 순서만 간결히 정리 — 공유 계약 고정, **만들기(Author)**와 **검토(Reviewer)** 분리(Python 검증 우선, 코드 리뷰·설계 교차 감사가 필요할 때만 `sub-agent` 배정 규칙 준용), 상위 모델 종합·E2E 검증, 실패 시 대응, 사람 확인 게이트)
 
 ### 4. 비판적 검토 & 더 효율적인 제안 (해당 시)
 - **제안/대안:** <더 단순하거나 효율적인 방식> — **이유:** …

@@ -4,7 +4,7 @@ Claude Code, Codex, Antigravity가 함께 쓰는 개인 스킬 원본. 여기서
 
 | 스킬 | 역할 | 산출물 |
 |---|---|---|
-| `deep-research` | NotebookLM 딥리서치 병렬 실행(1~5) → 3사 구독 CLI 사실 추출(`Hydrogen`→`Sonnet`→`Terra`) → Python 원문 대조 → 임시 노트북·중간 파일 자동 정리 | `~/research-db/<project>/facts.md` |
+| `deep-research` | NotebookLM 딥리서치 병렬 실행(1~5) → 3사 구독 CLI 사실 추출(자동 폴백·동시 2, `dr.py` 기준) → Python 원문 대조 → 임시 노트북·중간 파일 자동 정리 | `~/research-db/<project>/facts.md` |
 | `deep-grill` | 프로젝트 의도·설계 인터뷰 → 완료 즉시 전체 기획서 생성 → 검토·부분 수정 후 확정 | `docs/brief.md` |
 | `system-design` | `docs/brief.md`를 비판적으로 검토·더 효율적인 대안 제안 → Python/연동/AI 경계·모듈 분해·병목 해소·저가 병렬→상위 종합 설계를 `docs/brief.md`에 바로 업데이트 | `docs/brief.md` (단일 기획서 갱신) |
 | `sub-agent` | Claude Max · Google AI Pro ×1 · ChatGPT Plus ×1 간 모델 선택, Fan-out/Fan-in, 무한 완벽주의 차단 및 병렬 안전 규칙 (구독 전용) | — |

@@ -1,6 +1,6 @@
 ---
 name: deep-research
-description: Google NotebookLM Deep Research, run in parallel (1–5 parts, one notebook each), then turned into one verified fact sheet (facts.md). Extracts facts using already-paid subscription CLIs only (Gemini via agy, automatically falling back to Claude/Codex subscriptions with zero extra API cost), checks every fact against the report, and cleans up temporary notebooks and intermediate files automatically. Use when asked "딥리서치", "deep-research", "노트북LM 딥리서치", "NotebookLM deep research", "자료 조사해 와", "논문만 긁어와", "공식문서만 모아 와". Not Claude's own web research (anthropic-skills:deep-research).
+description: Google NotebookLM Deep Research, run in parallel (1–5 parts, one notebook each), then turned into one verified fact sheet (facts.md). Extracts facts using already-paid subscription CLIs only (Codex with automatic fallback to Claude and Gemini via agy with zero extra API cost), checks every fact against the report, and cleans up temporary notebooks and intermediate files automatically. Use when asked "딥리서치", "deep-research", "노트북LM 딥리서치", "NotebookLM deep research", "자료 조사해 와", "논문만 긁어와", "공식문서만 모아 와". Not Claude's own web research (anthropic-skills:deep-research).
 ---
 
 # deep-research
@@ -17,7 +17,7 @@ CLI: `python "%USERPROFILE%\skills-hub\deep-research\scripts\dr.py"` (below `dr`
 |---|---|
 | Split parts, write queries | Conductor (you) |
 | Research | NotebookLM Deep Research, all parts at once (max 5) |
-| Extract facts, keep/drop | Subscription CLI chain (zero extra API cost, 3 at a time): `agy:gemini-4-hydrogen-medium` → `claude:sonnet` → `codex:gpt-6.1-terra` |
+| Extract facts, keep/drop | Subscription CLI chain (zero extra API cost, **2 in parallel** by default for both initial extraction and re-extraction): `Sol` → `Haiku` → `Neon` *(exact slugs in `dr.py` `DEFAULT_MODELS`)* |
 | Check, merge & clean up | Python (`dr.py`) |
 
 Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
@@ -36,7 +36,7 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
    - **`only`:** `academic` · `official` · `news` · `community` · `other`. "논문만" → `["academic"]`; "공식문서만" → `["official"]` + `official_domains`. Facts backed only by other source types move to their own section; nothing is deleted.
    - **Scope:** if period or source type is unclear, ask one question first. Otherwise run without asking.
 3. **Run:** `dr run <project> --plan <plan.json>` as a **long-running background command**.
-   - Research takes 5–15 minutes, then extraction takes 2–5 minutes per part (allow 30 minutes).
+   - Research takes 5–15 minutes, then extraction runs **2 parts in parallel by default** (`--workers 2`, same for `dr facts` re-extraction; 2–6 minutes per part, allow 30 minutes).
    - Interrupted or timed out → `dr run <project>` resumes from saved intermediate state.
    - Failed parts → `--retry-failed`. Exit code 2 → auth expired (`nlm login`, then re-run).
    - Once all parts and extraction succeed, `dr.py` **automatically deletes** the temporary NotebookLM notebooks and intermediate local files (`parts/`, `bundle.md`, temp plan/state), leaving only `facts.md` and `facts.json`. Pass `--keep-raw` only if raw reports must be kept.
@@ -53,6 +53,6 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
 
 ## Notes
 - Deep research is web only (no Drive). One deep run uses ~1–2% of NotebookLM's rolling quota (`nlm usage`).
-- Extraction uses **already-paid subscription CLIs only** (never billed API keys). If `agy` is signed out or hits quota, `dr.py` automatically falls back to `claude:sonnet` → `codex:gpt-6.1-terra`.
+- Extraction uses **already-paid subscription CLIs only** (never billed API keys), following `dr.py` `DEFAULT_MODELS` (`Sol` → `Haiku` → `Neon`, 2 in parallel by default). Keep individual reports under 100K tokens when falling back to `Haiku`.
 - Source types use domain rules; check the excluded section if precision matters.
 - Leftover notebooks from crashed runs: `dr cleanup --all --dry-run` / `dr cleanup --all`.
