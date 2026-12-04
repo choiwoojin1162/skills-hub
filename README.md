@@ -1,28 +1,60 @@
 # skills-hub
 
-Claude Code, Codex, Antigravity가 함께 쓰는 개인 스킬 원본. 여기서만 수정하고, 수정 후에는 `sync.ps1`을 실행한다.
+Claude Code, Codex, Antigravity가 함께 쓰는 개인 스킬 원본입니다. 스킬은 여기서만 고치고, 고친 뒤 `sync.ps1`로 각 도구에 배포합니다.
 
-| 스킬 | 역할 | 산출물 |
-|---|---|---|
-| `deep-research` | NotebookLM 딥리서치 병렬 실행(1~5) → 3사 구독 CLI 사실 추출(자동 폴백·동시 2, `dr.py` 기준) → Python 원문 대조 → 임시 노트북·중간 파일 자동 정리 | `~/research-db/<project>/facts.md` |
-| `deep-grill` | 프로젝트 의도·설계 인터뷰 → 완료 즉시 전체 기획서 생성 → 검토·부분 수정 후 확정 | `docs/brief.md` |
-| `system-design` | `docs/brief.md`를 비판적으로 검토·더 효율적인 대안 제안 → Python/연동/AI 경계·모듈 분해·병목 해소·저가 병렬→상위 종합 설계를 `docs/brief.md`에 바로 업데이트 | `docs/brief.md` (단일 기획서 갱신) |
-| `sub-agent` | Claude Max · Google AI Pro ×1 · ChatGPT Plus ×1 간 모델 선택, Fan-out/Fan-in, 무한 완벽주의 차단 및 병렬 안전 규칙 (구독 전용) | — |
-| `brief-me` | `docs/brief.md` 링크 + 현재 전체 진행 상황(완료·진행 중·남은 작업·모듈 연결)을 증분 확인(`docs/state.md` + diff)으로 브리핑·HTML 시각화 (+ 변경·선택지·외부 자료) | 대화 / 인라인 HTML (`docs/state.md` 갱신) |
+## 스킬 5개
 
-- 흐름: `deep-research` (`facts.md`) → `deep-grill` (`docs/brief.md`) → `system-design` (`docs/brief.md` 업데이트) → 실행(`sub-agent`) ↔ `brief-me` (`docs/state.md` 증분 브리핑)
-- 평소 단독·소작업은 스킬 없이 바로 처리한다.
+| 스킬 | 언제 쓰나 | 하는 일 | 결과물 |
+|---|---|---|---|
+| `deep-research` | 자료 조사가 필요할 때 | NotebookLM 조사를 1~3개로 나눠 돌리고, 사실을 뽑아 Python으로 원문과 대조한 뒤 종합합니다 | `~/research-db/<프로젝트>/facts.md`, `synthesis.md` |
+| `deep-grill` | 새 프로젝트나 큰 기능을 시작하기 전 | 의도와 설계를 한 번에 한 질문씩 묻고, 끝나면 기획서 전체를 씁니다 | `docs/brief.md` |
+| `system-design` | 기획서가 나온 뒤 | 기획서를 비판적으로 검토하고, Python·서비스 연동·AI의 경계와 모듈 구조, 병렬 작업 계획을 기획서에 바로 반영합니다 | `docs/brief.md` 갱신 |
+| `sub-agent` | 작업을 여러 모델에 나눠 맡길 때 | 구독 한도를 고려한 모델 배정, 나눠 맡기고 모으는 방법, 검토 횟수 상한, 병렬 안전 규칙을 정합니다 | 없음 (지침) |
+| `brief-me` | 진행 상황을 알고 싶을 때 | 바뀐 부분만 확인해 완료·진행 중·남은 일과 모듈 연결을 정리하고, 필요하면 HTML로 보여 줍니다 | 대화 또는 HTML, `docs/state.md` 갱신 |
+
+## 흐름
+
+```text
+deep-research ──► deep-grill ──► system-design ──► 실행 (sub-agent) ◄──► brief-me
+   facts.md        brief.md      brief.md 갱신                          state.md
+```
+
+한두 단계로 끝나는 작은 일은 스킬 없이 바로 처리합니다.
 
 ## 배포
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$HOME\skills-hub\sync.ps1"
 ```
-`~/.claude/skills/`, `~/.codex/skills/`, `~/.gemini/config/skills/`로 동기화한다(구버전 `agent-flow`, `show-me` 자동 정리 포함). 새 세션부터 반영된다.
 
-## ai_call.py (구독 CLI 통합 호출 — 추가 과금 0원)
+- `~/.claude/skills/`, `~/.codex/skills/`, `~/.gemini/config/skills/`에 스킬 폴더 단위로 복사합니다.
+- 옛 스킬 `agent-flow`, `show-me`는 자동으로 지웁니다.
+- `.env`와 `__pycache__`는 복사하지 않습니다.
+- 새 세션부터 반영됩니다.
+
+## 원칙
+
+- **추가 API 비용 0원.** AI는 월 구독 CLI(`claude`, `codex`, `agy`)로만 부릅니다.
+- **정답이 있는 일은 Python.** 원문 대조, 형식 검사처럼 결정적인 일은 코드가 합니다.
+- **만든 모델과 검토하는 모델은 다른 회사.** 같은 방식으로 틀리는 일을 줄입니다.
+
+## 구독 CLI 통합 호출 (`ai_call.py`)
+
 ```powershell
-python "$HOME\skills-hub\system-design\templates\ai_call.py" test      # 모든 구독 경로 점검
+python "$HOME\skills-hub\system-design\templates\ai_call.py" test                 # 모든 구독 경로 점검
 python "$HOME\skills-hub\system-design\templates\ai_call.py" ask --tier low "질문"
 ```
-- 경로 표: `system-design/templates/models.json` (`agy` · `codex` · `claude` 구독 CLI 전용)
-- T3 격리 환경변수 및 API 키 환경변수는 실행 시 자동 제거되어 추가 과금 없이 본인 월정액 구독 한도만 사용한다.
+
+- 모델 경로 표: `system-design/templates/models.json`
+- 실행할 때 API 키 환경변수를 지우므로 구독 한도만 씁니다.
+
+## 폴더
+
+```text
+brief-me/        SKILL.md, formats/ (보고 형식 5종)
+deep-grill/      SKILL.md
+deep-research/   SKILL.md, prompts/extract.md, scripts/dr.py
+sub-agent/       SKILL.md
+system-design/   SKILL.md, templates/ (ai_call.py, models.json), .env.example
+sync.ps1         배포 스크립트
+```

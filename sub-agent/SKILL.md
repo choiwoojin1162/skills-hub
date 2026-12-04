@@ -12,7 +12,7 @@ The active model is the **conductor**. Do small solo tasks directly (1–2 file 
 - **Independent review:** high-impact logic/security/design/math check that Python/code checks cannot verify alone
 - **Volume:** same judgment × dozens+ items → `ai_call.py` batch
 
-*Do not spawn subagents for `deep-research` — `dr.py` already runs NotebookLM (up to 5) and extraction (2 by default) in parallel internally.*
+*Do not spawn subagents for `deep-research` — `dr.py` runs 1–3 NotebookLM investigations and extracts facts (2 in parallel by default), then calls Neon for synthesis.*
 
 ## 1. Main thread & role routing
 Accounts: **Claude Max (5x)** · **Google AI Pro ×1** · **ChatGPT Plus ×1** · Target workload balance: **~70 / 15 / 15** *(operating guideline, not a rigid lock)*.
@@ -32,7 +32,7 @@ Cost & freshness: **already-paid monthly subscriptions only** (no billed AI APIs
 | Parallel module coding, writing, UI/layout | Claude `Sonnet` | Codex `Sol` / Gemini `Hydrogen` | Spread across vendors |
 | Scoped fixes, extraction, organizing records | Codex `Sol` | Claude `Sonnet` | Give explicit step/tool instructions |
 | Code review & independent design audit | Gemini `Neon` | Codex `Sol` | For cross-vendor review, pick the first available reviewer from a different provider than the author |
-| High-school math error review (solutions and practice problems) | Codex `Terra` | Gemini `Neon` | Run deterministic checks first when available |
+| High-school math error review (solutions and practice problems) — incl. 교재 압축 해설 검토 | Codex `Terra` | Codex `Sol` | Run deterministic checks first when available. **Never `Hydrogen`** (user, 2026-12-03) |
 | UI, screenshot and PDF visual checks | Codex `Terra` | Gemini `Neon` | Inspect the rendered result |
 | Fast explore, classify, summarize (≤100K) | Claude `Haiku` | Gemini `Flash` | Minimal quota cost |
 | >100K input, PDF/video/audio, deep web materials | Gemini `Neon` | Gemini `Hydrogen` | Avoid Haiku >100K |
@@ -40,6 +40,7 @@ Cost & freshness: **already-paid monthly subscriptions only** (no billed AI APIs
 | Deterministic work (parse, filter, verify, merge) | Plain Python | — | Always before AI |
 
 - **Escalation & exclusions:** keep `Astra` and `Carbon` out of default and fallback routing. Use `Fable` **only** as a delegated sub-task after **two failed attempts**, capped at `effort: xhigh`. If `Sonnet` would require `xhigh`/`max`, prefer `Opus` at a lower effort instead.
+- **Reviewer rule (user, 2026-12-03):** content/solution review goes to Codex `Terra` first, Codex `Sol` second. `Hydrogen` never reviews (it may still produce/draft).
 - **Model guardrails:** give `Sol` explicit instructions; keep reasoning on if `Luna` is used; compress GPT review diffs ≤30K; route >100K to Gemini.
 
 ## 2. How to call

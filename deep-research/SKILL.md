@@ -1,24 +1,26 @@
 ---
 name: deep-research
-description: Google NotebookLM Deep Research, run in parallel (1–5 parts, one notebook each), then turned into one verified fact sheet (facts.md). Extracts facts using already-paid subscription CLIs only (Codex with automatic fallback to Claude and Gemini via agy with zero extra API cost), checks every fact against the report, and cleans up temporary notebooks and intermediate files automatically. Use when asked "딥리서치", "deep-research", "노트북LM 딥리서치", "NotebookLM deep research", "자료 조사해 와", "논문만 긁어와", "공식문서만 모아 와". Not Claude's own web research (anthropic-skills:deep-research).
+description: Google NotebookLM Deep Research, run in 1–3 parallel parts (one notebook each), then turned into a verified fact sheet (facts.md) and a Neon synthesis (synthesis.md). Extracts facts using already-paid subscription CLIs only (Codex with automatic fallback to Claude and Gemini via agy with zero extra API cost), checks every fact against the report, and cleans up temporary notebooks and intermediate files automatically. Use when asked "딥리서치", "deep-research", "노트북LM 딥리서치", "NotebookLM deep research", "자료 조사해 와", "논문만 긁어와", "공식문서만 모아 와". Not Claude's own web research (anthropic-skills:deep-research).
 ---
 
 # deep-research
 
-**NotebookLM Deep Research** does the research. You don't research or rewrite the content yourself. Your job:
-1. Split the request into parts (1–5).
-2. Run `dr.py`.
-3. Hand back `facts.md`.
+**NotebookLM Deep Research** does the research. Your job:
+1. Build the outline and write the investigation queries for 1–3 parts.
+2. Run `dr.py` to collect and check facts, then have Neon synthesize them.
+3. Hand back `synthesis.md` and `facts.md`.
 
 CLI: `python "%USERPROFILE%\skills-hub\deep-research\scripts\dr.py"` (below `dr`) · output: `%USERPROFILE%\research-db\<project>\`
 
 ## Who does what
 | Step | Who |
 |---|---|
-| Split parts, write queries | Conductor (you) |
-| Research | NotebookLM Deep Research, all parts at once (max 5) |
+| Outline and investigation queries | Conductor (you) |
+| Research | NotebookLM Deep Research, one notebook per part, up to 3 at once |
 | Extract facts, keep/drop | Subscription CLI chain (zero extra API cost, **2 in parallel** by default for both initial extraction and re-extraction): `Sol` → `Haiku` → `Neon` *(exact slugs in `dr.py` `DEFAULT_MODELS`)* |
-| Check, merge & clean up | Python (`dr.py`) |
+| Check and merge facts | Python (`dr.py`) |
+| Synthesize after all parts finish | **Neon only**, via `dr.py`. Uses verified, in-scope facts and their source keys |
+| Clean up | Python (`dr.py`) |
 
 Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
 
@@ -31,7 +33,7 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
     "official_domains": ["python.org"],
     "parts": [{"name": "papers", "query": "..."}]}
    ```
-   - **Parts:** 1–5, one per independent sub-question. Use as many as the request needs; don't split a single question just to look parallel. More than 5 → two projects.
+   - **Parts:** Use 1 for a focused question, 2 for two independent questions or angles, and 3 for a broad topic. Turn the outline into 1–3 research queries and group related subtopics inside the same query. Give each query a clear scope so the parts cover the request together with minimal overlap.
    - **Queries:** write the user's constraints **into every query, word for word** (source type, period, language, inclusions). The query is NotebookLM's only input.
    - **`only`:** `academic` · `official` · `news` · `community` · `other`. "논문만" → `["academic"]`; "공식문서만" → `["official"]` + `official_domains`. Facts backed only by other source types move to their own section; nothing is deleted.
    - **Scope:** if period or source type is unclear, ask one question first. Otherwise run without asking.
@@ -39,15 +41,17 @@ Don't spawn subagents for this. The parallelism is NotebookLM plus the script.
    - Research takes 5–15 minutes. Extraction takes 2–6 minutes per part. Allow 30 minutes for the full run.
    - Interrupted or timed out → `dr run <project>` resumes from saved intermediate state.
    - Failed parts → `--retry-failed`. Exit code 2 → auth expired (`nlm login`, then re-run).
-   - Once all parts and extraction succeed, `dr.py` **automatically deletes** the temporary NotebookLM notebooks and intermediate local files (`parts/`, `bundle.md`, temp plan/state), leaving only `facts.md` and `facts.json`. Pass `--keep-raw` only if raw reports must be kept.
-4. **Hand back** (short, using the summary JSON printed by `dr.py` — don't re-read or re-summarize `facts.md`):
-   - `facts.md` path
+   - After all parts have finished extraction, Neon generates one synthesis. If synthesis fails, use the error in the result and rerun `dr run <project>` to reuse saved facts.
+   - NotebookLM notebooks are deleted after their reports are saved by default. Once synthesis succeeds, `dr.py` removes intermediate local files and keeps `synthesis.md`, `facts.md`, and `facts.json`. Use `--keep-raw` to retain intermediate files.
+4. **Hand back** using the summary JSON printed by `dr.py`:
+   - `synthesis.md` and `facts.md` paths
    - per part: status, fact count, ⚠ count, model used, sources
    - filter result (`matched` / `out_of_filter`)
    - failures (if any)
 
 ## Output
-- **`facts.md`** (main deliverable): per part → per topic, one line per fact with refs `[part#n]`, plus source table, `제외한 내용`, and `필터 밖 출처만 있는 사실`.
+- **`synthesis.md`**: Neon's answer to the request across all parts, with source keys and gaps.
+- **`facts.md`** (evidence): per part → per topic, one line per fact with refs `[part#n]`, plus source table, `제외한 내용`, and `필터 밖 출처만 있는 사실`.
   - Every line is checked against the report (exact quote, matching numbers, valid bibliography cite). Failed checks get `⚠` (kept, not deleted).
 - **`facts.json`**: structured rows of the same facts for downstream DB/script ingestion.
 
