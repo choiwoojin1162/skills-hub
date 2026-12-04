@@ -1,0 +1,21 @@
+{
+  "_comment": "ai_call.py routing table (subscription CLIs only — no billed API routes). Each tier is tried from the top, and falls through to the next route automatically on quota limits or when not logged in.",
+  "long_input_tokens": 100000,
+  "tiers": {
+    "low": [
+      {"provider": "claude", "model": "haiku",                    "note": "Claude Haiku (Claude Max subscription)"},
+      {"provider": "agy",    "model": "gemini-3.8-flash-low",     "note": "Gemini 3.8 Flash (Google AI Pro, 5-hour recovery pool)"},
+      {"provider": "codex",  "model": "gpt-6-luna",               "note": "GPT-6 Luna (ChatGPT subscription)"}
+    ],
+    "mid": [
+      {"provider": "agy",    "model": "gemini-4-neon-medium",     "note": "Gemini 4 Neon (Google AI Pro)"},
+      {"provider": "codex",  "model": "gpt-6.2-sol",              "note": "GPT-6.2 Sol (ChatGPT subscription)"},
+      {"provider": "agy",    "model": "claude-sonnet-5-5-medium", "note": "Sonnet inside Antigravity (Google quota pool)"},
+      {"provider": "claude", "model": "sonnet",                   "note": "Claude Sonnet (Claude Max subscription)"}
+    ],
+    "high": [
+      {"provider": "claude", "model": "opus",                    "note": "Claude Opus (Claude Max subscription)"},
+      {"provider": "agy",    "model": "gemini-4-neon-medium",    "note": "Gemini 4 Neon (Google AI Pro)"}
+    ]
+  }
+}
